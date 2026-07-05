@@ -4,6 +4,11 @@ import { Entity,Column,PrimaryColumn,
  } from "typeorm";
 import { v7 as uuidv7 } from "uuid";
 
+export enum UserRole {
+    USER = 'user',
+    ADMIN = 'ADMIN',
+}
+
 @Entity()
 export class User {
     @PrimaryColumn({ type: "uuid" })
@@ -37,6 +42,20 @@ export class User {
         nullable: true
     })
     phoneNumber: string;
+
+    @Column()
+    password: string;
+
+    @Column({nullable: true})
+    profileImage: string;
+
+
+    @Column({
+        type: "enum",
+        enum: UserRole,
+        default: UserRole.USER
+    })
+    role: UserRole;
 
 
     
