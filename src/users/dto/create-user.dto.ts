@@ -1,9 +1,41 @@
+import { IsEmail, IsInt, IsOptional, IsString, Max, MaxLength, Min } from "class-validator";
+
 export class CreateUserDto {
+
+  @IsOptional()
+  @IsString({ message: "نام باید صحیح باشد"})
+  @MaxLength(50,{message: "مثل ادم اسمتو بنویس"})
   fname?: string;
+
+
+  
+  @IsOptional()
+  @IsString({ message: "نام خانوادگی باید صحیح باشد"})
+  @MaxLength(50,{message: "مثل ادم فامیلی تو بنویس"})
   lname?: string;
+
+  @IsOptional()
+  @IsInt({ message: "سن باید عدد باشد"})
+  @Min(0, {message: "سن نمیتوند صفر باشد"})
+  @Max(150, {message: "چجوری زنده ای؟!!!!"})
   age?: number;
+
+
+  @IsOptional()
+  @IsEmail({},{message: 'مثل ادم ایمیل تو وارد کن'})
   email?: string;
+
+
+  @IsOptional()
+  @IsString({ message: "شماره همراه باید صحیح باشد"})
   phoneNumber?: string;
+
+  @IsString({ message: "رمز باید صحیح باشد"})
+  password?: string;
+
+  
+
+
 }
 
 
