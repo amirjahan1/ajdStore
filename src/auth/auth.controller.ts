@@ -1,6 +1,9 @@
 import { Body, Controller, Post, UnauthorizedException } from "@nestjs/common";
 import { AuthService } from "./auth.service";
 import { ApiBody, ApiOperation, ApiResponse } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
+import { ForgotPasswordDto } from "src/users/dto/forgot-password.dto";
+import { ResetPasswordDto } from "src/users/dto/reset-password.dto";
 
 
 
@@ -8,7 +11,24 @@ import { ApiBody, ApiOperation, ApiResponse } from "@nestjs/swagger";
 export class AuthController {
     constructor(private authService: AuthService) {}
 
+
+    @Post('forgot-password')
+    @ApiOperation({ summary :"forgot password"})
+    forgotPassword(@Body() dto: ForgotPasswordDto){
+        return this.authService.forgotPassword(dto.email)
+    }
+    
+
+
+    @Post('reset-password')
+    @ApiOperation({ summary :"change passowrd"})
+    resetPassword(@Body() dto: ResetPasswordDto){
+        return this.authService.resetPassword(dto.token, dto.newPassword)
+    }
+    
+    
     @Post('login')
+    @Throttle({default : {limit: 3, ttl:60000}})
     @ApiBody({
         description: 'login',
         schema : {
