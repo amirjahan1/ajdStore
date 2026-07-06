@@ -60,7 +60,21 @@ services:
     networks:
       - app-network
 
-
+  minio:
+    image: minio/minio
+    container_name: ajd_minio
+    restart: unless-stopped
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD}
+    command: server /data --console-address ":9001"
+    ports:
+      - "${MINIO_API_PORT}:9000"
+      - "${MINIO_CONSOLE_PORT}:9001"
+    volumes:
+      - ./db/minio_data:/data
+    networks:
+      - app-network
 
 volumes:
  postgres_data:

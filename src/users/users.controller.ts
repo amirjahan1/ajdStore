@@ -9,21 +9,34 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { join } from 'path';
 import * as fs from 'fs'
 import sharp from 'sharp';
-import { Multer } from 'multer';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { MinioService } from 'src/Bucket/minio.service';
  
 
-
+@ApiTags('Users')
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly minioService: MinioService
+  
+  ) {}
 
   @Post("")
+  @ApiOperation({summary: "ساخت کاربر"})
+  @ApiResponse({ status: 201, description: "user created"})
+  @ApiResponse({ status: 400, description: "invalid validation"})
   create(@Body() body: CreateUserDto){
+    console.log(body)
     return this.usersService.create(body)
   }
 
 
   @Get()
+  @ApiOperation({summary: " get all user  "})
+  @ApiResponse({ status: 201, description: "user created"})
+  @ApiResponse({ status: 400, description: "invalid validation"})
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   findAll(@Query() query){
@@ -34,6 +47,9 @@ export class UsersController {
 
   
   @Get(':id')
+  @ApiOperation({summary: " get one user  "})
+  @ApiResponse({ status: 201, description: "user created"})
+  @ApiResponse({ status: 400, description: "invalid validation"})
   @UseGuards(JwtAuthGuard)
   findOne(@Param() param: {id:string},@Request() req){
     if(req.user.role !== UserRole.ADMIN && req.user.userId !== param.id) {
@@ -44,6 +60,9 @@ export class UsersController {
 
 
   @Put(":id")
+  @ApiOperation({summary: "update user"})
+  @ApiResponse({ status: 201, description: "user created"})
+  @ApiResponse({ status: 400, description: "invalid validation"})
   @UseGuards(JwtAuthGuard)
   update(
     @Param() param: {id:string},
@@ -58,11 +77,33 @@ export class UsersController {
 
 
   @Delete(":id")
+  @ApiOperation({summary: "delete user"})
+  @ApiResponse({ status: 201, description: "user created"})
+  @ApiResponse({ status: 400, description: "invalid validation"})
   delete(@Param() param : {id :string}){
     return this.usersService.delete(param.id)
   }
 
+
+
   @Post(":id/profile-image")
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    description : "upload profile",
+    schema : {
+      type: 'object',
+      properties : {
+        file : {
+          type:  'string',
+          format: 'binary'
+        },
+      },
+      required: ['file']
+    }
+  })
+  @ApiBearerAuth()
+  @ApiResponse({ status: 201, description: "user created"})
+  @ApiResponse({ status: 400, description: "invalid validation"})
   @UseGuards(JwtAuthGuard)
   @UseInterceptors(FileInterceptor('file'))
   async uploadProfileImage(
@@ -80,31 +121,18 @@ export class UsersController {
       throw new HttpException('file not send', HttpStatus.BAD_REQUEST)
     }
 
-    const uploadDir = join(
-      __dirname,
-      '..',
-      '..',
-      'uploads',
-      'users',
-      id,
-      'profile'
-    );
-    fs.mkdirSync(uploadDir, {recursive: true})
+    const resizedBuffer = await sharp(file.buffer)
+    .resize(300, 300)
+    .jpeg({ quality: 80 })
+    .toBuffer();
 
-    const orginalPath = join(uploadDir, `original-${file.originalname}`)
-    fs.writeFileSync(orginalPath, file.buffer)
-
-    const resizedFilename = `resized-${Date.now()}.jpg`
-    const resizePath = join(uploadDir, resizedFilename)
-    await sharp(file.buffer)
-    .resize(300,300)
-    .jpeg({ quality: 80})
-    .toFile(resizePath)
+    
+    const filename = `resized-${Date.now()}.jpg`;
+    const key = this.minioService.buildKey('users', id, 'profile', filename);
+    await this.minioService.uploadFile(key, resizedBuffer, 'image/jpeg');
 
 
-    fs.unlinkSync(orginalPath)
-
-    const relativePath = `uploads/users/${id}/profile/${resizedFilename}`;
+      const relativePath = `uploads/${key}`;
     await this.usersService.updateProfileImage(id, relativePath)
     return {
       message : "upload profile successfully",
