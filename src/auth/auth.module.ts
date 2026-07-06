@@ -7,11 +7,14 @@ import { JwtStrategy } from './jwt.strategy'
 import { UsersModule } from 'src/users/users.module';
 import { PassportModule } from '@nestjs/passport';
 import { AuthController } from './auth.controller';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { User } from 'src/users/entities/user.entity';
 
 @Module({
     imports: [
         UsersModule,
         PassportModule,
+        TypeOrmModule.forFeature([User]),
         JwtModule.registerAsync({
             imports: [ConfigModule],
             inject: [ConfigService],

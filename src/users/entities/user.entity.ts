@@ -58,6 +58,12 @@ export class User {
     role: UserRole;
 
 
+    @Column({ type: 'varchar', nullable:true})
+    resetPasswordToken: string | null;
+
+    @Column({ type:'timestamp', nullable:true})
+    resetPasswordExpire: Date | null
+
     
 
     @CreateDateColumn()

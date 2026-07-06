@@ -1,40 +1,44 @@
+import { ApiProperty } from "@nestjs/swagger";
 import { IsEmail, IsInt, IsOptional, IsString, Max, MaxLength, Min } from "class-validator";
-
+import { Type } from 'class-transformer';
 export class CreateUserDto {
 
+  @ApiProperty({ example: 'AmirHossein', description: "describe about fname" })
   @IsOptional()
   @IsString({ message: "نام باید صحیح باشد"})
   @MaxLength(50,{message: "مثل ادم اسمتو بنویس"})
   fname?: string;
 
 
-  
+  @ApiProperty({ example: 'Jahanian', description: "describe about lname" })
   @IsOptional()
   @IsString({ message: "نام خانوادگی باید صحیح باشد"})
   @MaxLength(50,{message: "مثل ادم فامیلی تو بنویس"})
   lname?: string;
 
+
+  @ApiProperty({ example: 'age', description: "age", type: "number" })
   @IsOptional()
+  @Type(() => Number)
   @IsInt({ message: "سن باید عدد باشد"})
   @Min(0, {message: "سن نمیتوند صفر باشد"})
   @Max(150, {message: "چجوری زنده ای؟!!!!"})
   age?: number;
 
-
+  @ApiProperty({ example: 'email' })
   @IsOptional()
   @IsEmail({},{message: 'مثل ادم ایمیل تو وارد کن'})
   email?: string;
 
 
+  @ApiProperty({ example: 'phone number' })
   @IsOptional()
   @IsString({ message: "شماره همراه باید صحیح باشد"})
   phoneNumber?: string;
 
+  @ApiProperty({ example: 'password' })
   @IsString({ message: "رمز باید صحیح باشد"})
   password?: string;
-
-  
-
 
 }
 

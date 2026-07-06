@@ -5,14 +5,39 @@ import {ConfigModule, ConfigService} from '@nestjs/config'
 import { TypeOrmModule } from '@nestjs/typeorm'
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
-
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { APP_GUARD } from '@nestjs/core';
+import { MailerModule } from '@nestjs-modules/mailer'
+import { join } from 'path';
 @Module({
   imports: [
       ConfigModule.forRoot({
         isGlobal:true,
         envFilePath: '.env'
       }),
-
+      ThrottlerModule.forRoot([{
+        ttl: 60000,
+        limit:10,
+      }])
+      ,
+      MailerModule.forRoot({
+        transport: {
+          host: process.env.MAIL_HOST,
+          port: Number(process.env.MAIL_PORT),
+          secure: process.env.MAIL_SECURE === 'true',
+          auth: {
+            user: process.env.MAIL_USER,
+            pass: process.env.MAIL_PASS
+          }
+        },
+        defaults: {
+          from: `suppoer ${process.env.MAIL_USER}`
+        },
+        template: {
+          dir: join(__dirname,)
+        }
+      })
+      ,
       TypeOrmModule.forRootAsync({
         imports: [ConfigModule],
         inject: [ConfigService],
@@ -33,6 +58,11 @@ import { AuthModule } from './auth/auth.module';
       AuthModule
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService,
+  {
+    provide: APP_GUARD,
+    useClass: ThrottlerGuard
+  }
+  ],
 })
 export class AppModule {}

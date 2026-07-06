@@ -12,7 +12,7 @@ export class UsersService {
     private userRepository: Repository<User>,
   ){}
 
-  private async hashPassword(password: string | undefined | any): Promise<string> {
+   async hashPassword(password: string | undefined | any): Promise<string> {
     const saltRounds = 10;
     return bcrypt.hash(password,saltRounds)
   }
