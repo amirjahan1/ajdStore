@@ -21,6 +21,8 @@ import { QueueModule } from './queue/queue.module';
 import { BullModule } from '@nestjs/bull';
 import { JobsModule } from './jobs/jobs.module';
 import { ScheduleModule } from '@nestjs/schedule';
+import { ChatsModule } from './chats/chats.module';
+import { MongooseModule } from '@nestjs/mongoose';
 
 @Module({
   imports: [
@@ -68,6 +70,10 @@ import { ScheduleModule } from '@nestjs/schedule';
       }),
     }),
 
+    MongooseModule.forRoot(
+      `mongodb://${process.env.MONGO_INITDB_ROOT_USERNAME}:${process.env.MONGO_INITDB_ROOT_PASSWORD}@${process.env.MONGO_HOST}:${process.env.MONGO_INITDB_ROOT_PORT}/${process.env.MONGO_INITDB_ROOT_DB}?authSource=admin`,
+    ),
+
     CacheModule.registerAsync({
       isGlobal: true,
       useFactory: async () => {
@@ -96,6 +102,7 @@ import { ScheduleModule } from '@nestjs/schedule';
     OrdersModule,
     QueueModule,
     JobsModule,
+    ChatsModule,
   ],
   controllers: [AppController],
   providers: [
