@@ -27,7 +27,7 @@ async function bootstrap() {
 
   app.enableCors({
     // origin: ['https://google.com', 'http://localhost:3000'],
-    origin: ["*"],
+    origin: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   });
 
