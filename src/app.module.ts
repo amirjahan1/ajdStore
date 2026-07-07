@@ -17,6 +17,9 @@ import { CacheModule } from '@nestjs/cache-manager';
 import KeyvRedis from '@keyv/redis';
 import { OrdersModule } from './orders/orders.module';
 import { ElasticsearchModule } from './elasticsearch/elasticsearch.module';
+import { QueueModule } from './queue/queue.module';
+import { BullModule } from '@nestjs/bull';
+import { JobsModule } from './jobs/jobs.module';
 
 @Module({
   imports: [
@@ -67,14 +70,17 @@ import { ElasticsearchModule } from './elasticsearch/elasticsearch.module';
       isGlobal: true,
       useFactory: async () => {
         const redisUrl = `redis://:${process.env.REDIS_PASSWORD}@${process.env.REDIS_HOST || 'localhost'}:${process.env.REDIS_PORT || '6379'}`;
-        
-        console.log('🔌 Connecting to Redis:', redisUrl.replace(process.env.REDIS_PASSWORD || '', '***'));
-        
         return {
-          stores: [
-            new KeyvRedis(redisUrl),
-          ],
+          stores: [new KeyvRedis(redisUrl)],
         };
+      },
+    }),
+
+    BullModule.forRoot({
+      redis: {
+        host: process.env.REDIS_HOST || 'localhost',
+        port: parseInt(process.env.REDIS_PORT || '6379'),
+        password: process.env.REDIS_PASSWORD,
       },
     }),
 
@@ -86,6 +92,8 @@ import { ElasticsearchModule } from './elasticsearch/elasticsearch.module';
     CommentsModule,
     CartsModule,
     OrdersModule,
+    QueueModule,
+    JobsModule,
   ],
   controllers: [AppController],
   providers: [
