@@ -33,10 +33,10 @@ export class MinioService implements OnModuleInit {
   async onModuleInit() {
     try {
       await this.s3.send(new HeadBucketCommand({ Bucket: this.bucketName }));
-      console.log(`Bucket '${this.bucketName}' already exists.`);
+    
     } catch (error) {
       await this.s3.send(new CreateBucketCommand({ Bucket: this.bucketName }));
-      console.log(`Bucket '${this.bucketName}' created.`);
+  
     }
     
     // تنظیم policy برای public access
@@ -59,7 +59,7 @@ export class MinioService implements OnModuleInit {
           Policy: JSON.stringify(bucketPolicy)
         })
       );
-      console.log(`Bucket '${this.bucketName}' policy set to public.`);
+       
     } catch (error) {
       console.error('Error setting bucket policy:', error);
     }

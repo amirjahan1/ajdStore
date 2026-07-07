@@ -1,6 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Inject } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import type { Cache } from 'cache-manager';
 import { Product } from './entities/product.entity';
 import { ProductImage } from './entities/product-image.entity';
 import { CreateProductDto } from './dto/create-product.dto';
@@ -14,57 +16,66 @@ export class ProductsService {
     @InjectRepository(Product) private productRepo: Repository<Product>,
     @InjectRepository(ProductImage) private imageRepo: Repository<ProductImage>,
     private minioService: MinioService,
+    @Inject(CACHE_MANAGER) private cacheManager: Cache,
   ) {}
 
   async create(createProductDto: CreateProductDto, files?: Express.Multer.File[]) {
-  const data:any = {
-    name: createProductDto.name,
-    description: createProductDto.description,
-    price: createProductDto.price,
-    stock: createProductDto.stock,
-    categoryId: createProductDto.categoryId === '' ? null : createProductDto.categoryId,
-  };
+    const data: any = {
+      name: createProductDto.name,
+      description: createProductDto.description,
+      price: createProductDto.price,
+      stock: createProductDto.stock,
+      categoryId: createProductDto.categoryId === '' ? null : createProductDto.categoryId,
+    };
 
-  const result = await this.productRepo.createQueryBuilder()
-    .insert()
-    .into(Product)
-    .values(data)
-    .returning('*')
-    .execute();
-  
-  const savedProduct = result.generatedMaps[0] as Product;
+    const result = await this.productRepo.createQueryBuilder()
+      .insert()
+      .into(Product)
+      .values(data)
+      .returning('*')
+      .execute();
+    
+    const savedProduct = result.generatedMaps[0] as Product;
 
-  if (files && files.length > 0) {
-    for (const file of files) {
-      const key = this.minioService.buildKey('products', savedProduct.id, 'images', `${uuidv4()}-${file.originalname}`);
-      await this.minioService.uploadFile(key, file.buffer, file.mimetype);
-      
-      // دریافت URL کامل MinIO
-      const publicUrl = this.minioService.getPublicUrl(key);
-      console.log(publicUrl)
-      await this.imageRepo.createQueryBuilder()
-        .insert()
-        .into(ProductImage)
-        .values({
-          name: file.originalname,
-          url: publicUrl, // ذخیره URL کامل
-          productId: savedProduct.id,
-        })
-        .execute();
+    if (files && files.length > 0) {
+      for (const file of files) {
+        const key = this.minioService.buildKey('products', savedProduct.id, 'images', `${uuidv4()}-${file.originalname}`);
+        await this.minioService.uploadFile(key, file.buffer, file.mimetype);
+        
+        const publicUrl = this.minioService.getPublicUrl(key);
+        await this.imageRepo.createQueryBuilder()
+          .insert()
+          .into(ProductImage)
+          .values({
+            name: file.originalname,
+            url: publicUrl,
+            productId: savedProduct.id,
+          })
+          .execute();
+      }
     }
+
+    await this.invalidateProductsCache();
+    return this.findOne(savedProduct.id);
   }
-  
-  return this.findOne(savedProduct.id);
-}
 
   async findAll(query: any) {
+    const cacheKey = this.buildFindAllCacheKey(query);
+    
+    const cachedData = await this.cacheManager.get(cacheKey);
+    if (cachedData) {
+      console.log(`[CACHE HIT] ${cacheKey}`);
+      return cachedData;
+    }
+    
+    console.log(`[CACHE MISS] ${cacheKey}`);
+    
     const { page = 1, limit = 10, search, categoryId, minPrice, maxPrice, sort } = query;
     
     const qb = this.productRepo.createQueryBuilder('product')
       .leftJoinAndSelect('product.images', 'images')
       .leftJoinAndSelect('product.category', 'category');
 
-    // اعمال فیلترها برای کوئری اصلی
     if (search) qb.andWhere('product.name ILIKE :search OR product.description ILIKE :search', { search: `%${search}%` });
     if (categoryId) qb.andWhere('product.categoryId = :categoryId', { categoryId });
     if (minPrice) qb.andWhere('product.price >= :minPrice', { minPrice });
@@ -74,7 +85,6 @@ export class ProductsService {
     else if (sort === 'price_desc') qb.orderBy('product.price', 'DESC');
     else qb.orderBy('product.createdAt', 'DESC');
 
-    // محاسبه تعداد کل رکوردها با همان فیلترها
     const countQb = this.productRepo.createQueryBuilder('product');
     if (search) countQb.andWhere('product.name ILIKE :search OR product.description ILIKE :search', { search: `%${search}%` });
     if (categoryId) countQb.andWhere('product.categoryId = :categoryId', { categoryId });
@@ -83,10 +93,24 @@ export class ProductsService {
     const total = await countQb.getCount();
 
     const products = await qb.skip((+page - 1) * +limit).take(+limit).getMany();
-    return { data: products, total, page: +page, limit: +limit };
+    const result = { data: products, total, page: +page, limit: +limit };
+
+    await this.cacheManager.set(cacheKey, result, 60000);
+    
+    return result;
   }
 
   async findOne(id: string) {
+    const cacheKey = `product_${id}`;
+    
+    const cachedProduct = await this.cacheManager.get(cacheKey);
+    if (cachedProduct) {
+      console.log(`[CACHE HIT] ${cacheKey}`);
+      return cachedProduct;
+    }
+    
+    console.log(`[CACHE MISS] ${cacheKey}`);
+
     const product = await this.productRepo.createQueryBuilder('product')
       .leftJoinAndSelect('product.images', 'images')
       .leftJoinAndSelect('product.category', 'category')
@@ -95,11 +119,14 @@ export class ProductsService {
       .getOne();
 
     if (!product) throw new NotFoundException('Product not found');
+
+    await this.cacheManager.set(cacheKey, product, 60000);
+    
     return product;
   }
 
   async update(id: string, updateProductDto: UpdateProductDto, files?: Express.Multer.File[]) {
-    const product = await this.findOne(id); 
+    const product = await this.findOne(id) as Product; 
     
     const updateData: any = {};
     if (updateProductDto.name !== undefined) updateData.name = updateProductDto.name;
@@ -121,17 +148,21 @@ export class ProductsService {
         const key = this.minioService.buildKey('products', product.id, 'images', `${uuidv4()}-${file.originalname}`);
         await this.minioService.uploadFile(key, file.buffer, file.mimetype);
         
+        const publicUrl = this.minioService.getPublicUrl(key);
         await this.imageRepo.createQueryBuilder()
           .insert()
           .into(ProductImage)
           .values({
             name: file.originalname,
-            url: key,
+            url: publicUrl,
             productId: product.id,
           })
           .execute();
       }
     }
+
+    await this.invalidateProductsCache();
+    await this.cacheManager.del(`product_${id}`);
     
     return this.findOne(id);
   }
@@ -143,11 +174,13 @@ export class ProductsService {
       .from(Product)
       .where('id = :id', { id })
       .execute();
+
+    await this.invalidateProductsCache();
+    await this.cacheManager.del(`product_${id}`);
       
     return { message: 'Product deleted' };
   }
 
-  // متد برای آپدیت امتیاز و تعداد کامنت محصول
   async updateRating(productId: string, rateChange: number, countChange: number) {
     const product = await this.productRepo.createQueryBuilder('product')
       .where('product.id = :productId', { productId })
@@ -166,5 +199,27 @@ export class ProductsService {
       })
       .where('id = :id', { id: productId })
       .execute();
+
+    await this.cacheManager.del(`product_${productId}`);
+    await this.invalidateProductsCache();
+  }
+
+  private buildFindAllCacheKey(query: any): string {
+    const { page = 1, limit = 10, search = '', categoryId = '', minPrice = '', maxPrice = '', sort = '' } = query;
+    return `products_list_p${page}_l${limit}_s${search}_c${categoryId}_min${minPrice}_max${maxPrice}_sort${sort}`;
+  }
+
+  private async invalidateProductsCache(): Promise<void> {
+    try {
+      const client = (this.cacheManager as any).store?.getClient?.();
+      if (client && typeof client.keys === 'function') {
+        const keys = await client.keys('products_list_*');
+        if (keys.length > 0) {
+          await client.del(...keys);
+        }
+      }
+    } catch (error) {
+      console.error('Error invalidating products cache:', error);
+    }
   }
 }

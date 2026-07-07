@@ -18,7 +18,7 @@ export class CategoriesService {
         { name: createCategoryDto.name,  parentId: parentId  },
     ])
     .execute()
-        console.log(result)
+ 
     return result.generatedMaps[0];
   }
 

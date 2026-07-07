@@ -17,7 +17,7 @@ export class AppController {
     let obj = {
       name: "Ali"
     };
-    console.log("Test ok")
+   
     return  obj;
   }
 }
