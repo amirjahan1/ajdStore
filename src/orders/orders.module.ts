@@ -1,0 +1,15 @@
+import { Module } from '@nestjs/common';
+import { OrdersService } from './orders.service';
+import { OrdersController } from './orders.controller';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Order } from './entities/order.entity';
+import { OrderItem } from './entities/order-item.entity';
+import { CartsModule } from 'src/carts/carts.module';
+import { Product } from 'src/products/entities/product.entity'; // اضافه کردن Product برای آپدیت موجودی
+
+@Module({
+  imports: [TypeOrmModule.forFeature([Order, OrderItem, Product]), CartsModule],
+  controllers: [OrdersController],
+  providers: [OrdersService],
+})
+export class OrdersModule {}

@@ -8,7 +8,13 @@ import { AuthModule } from './auth/auth.module';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { MailerModule } from '@nestjs-modules/mailer'
-import { join } from 'path';
+import { join, parse } from 'path';
+import { CategoriesModule } from './categories/categories.module';
+import { ProductsModule } from './products/products.module';
+import { CommentsModule } from './comments/comments.module';
+import { CartsModule } from './carts/carts.module';
+import { OrdersModule } from './orders/orders.module';
+ 
 @Module({
   imports: [
       ConfigModule.forRoot({
@@ -54,8 +60,15 @@ import { join } from 'path';
         })
       }),
 
+     
       UsersModule,
-      AuthModule
+      AuthModule,
+      CategoriesModule,
+      ProductsModule,
+      CommentsModule,
+      CartsModule,
+      OrdersModule
+     
   ],
   controllers: [AppController],
   providers: [AppService,
