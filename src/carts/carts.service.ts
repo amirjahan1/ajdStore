@@ -14,11 +14,14 @@ export class CartsService {
   ) {}
 
   async getOrCreateCart(userId: string) {
+ 
     let cart = await this.cartRepo.createQueryBuilder('cart')
       .leftJoinAndSelect('cart.items', 'items')
       .leftJoinAndSelect('items.product', 'product')
       .where('cart.userId = :userId', { userId })
       .getOne();
+
+      
 
     if (!cart) {
       const result = await this.cartRepo.createQueryBuilder()
@@ -33,7 +36,9 @@ export class CartsService {
     return cart;
   }
 
-  async addItem(userId: string, productId: string, quantity: number) {
+  async addItem(userId: string, productId: string, quantit: number) {
+ 
+    const quantity = Number(quantit)
     const cart = await this.getOrCreateCart(userId);
     await this.productsService.findOne(productId);
 

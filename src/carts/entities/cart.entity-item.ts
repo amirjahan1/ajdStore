@@ -2,6 +2,7 @@ import { Product } from "src/products/entities/product.entity";
 import { User } from "src/users/entities/user.entity";
 import { Column, CreateDateColumn, DeleteDateColumn, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryGeneratedColumn, UpdateDateColumn } from "typeorm";
 import { Cart } from "./cart.entity";
+import { Type } from "class-transformer";
 
 @Entity()
 export class CartItem {
@@ -24,6 +25,7 @@ export class CartItem {
 
 
     @Column('int')
+    @Type(() => Number)
     quantity: number
 
 

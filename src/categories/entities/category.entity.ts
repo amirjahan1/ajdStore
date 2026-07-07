@@ -25,11 +25,11 @@ export class Category {
     @OneToMany(()=> Product, (product)=> product.category)
     products:Product[]
 
-    @Column()
+    @Column({default :0})
     productCount: string
 
 
-    @Column()
+    @Column({default :0})
     subCategoryCount: string
 
     

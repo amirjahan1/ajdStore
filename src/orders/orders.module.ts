@@ -6,10 +6,11 @@ import { Order } from './entities/order.entity';
 import { OrderItem } from './entities/order-item.entity';
 import { CartsModule } from 'src/carts/carts.module';
 import { Product } from 'src/products/entities/product.entity'; // اضافه کردن Product برای آپدیت موجودی
+import { JwtService } from '@nestjs/jwt';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Order, OrderItem, Product]), CartsModule],
   controllers: [OrdersController],
-  providers: [OrdersService],
+  providers: [OrdersService,JwtService],
 })
 export class OrdersModule {}

@@ -5,8 +5,8 @@ import { IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
 export class CreateProductDto {
   @ApiProperty() @IsNotEmpty() @IsString() name: string;
   @ApiProperty() @IsNotEmpty() @IsString() description: string;
-  @ApiProperty() @IsNotEmpty() @IsNumber() price: number;
-  @ApiProperty() @IsNotEmpty() @IsNumber() stock: number;
+  @ApiProperty() @IsNotEmpty()   price: number;
+  @ApiProperty() @IsNotEmpty()  stock: number;
   
   @ApiProperty({ required: false }) @IsOptional() @IsString() categoryId?: string;
 

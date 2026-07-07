@@ -40,10 +40,10 @@ export class Product {
     @OneToMany(()=>Comment, (comment)=>comment.product)
     comments: Comment[]
 
-    @Column()
+    @Column({default: 0})
     commentCount: string
 
-    @Column()
+    @Column({default: 0})
     rateSum: string
 
      

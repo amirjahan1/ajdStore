@@ -17,40 +17,45 @@ export class ProductsService {
   ) {}
 
   async create(createProductDto: CreateProductDto, files?: Express.Multer.File[]) {
-    const result = await this.productRepo.createQueryBuilder()
-      .insert()
-      .into(Product)
-      .values({
-        name: createProductDto.name,
-        description: createProductDto.description,
-        price: createProductDto.price,
-        stock: createProductDto.stock,
-        categoryId: createProductDto.categoryId,
-      })
-      .returning('*')
-      .execute();
-    
-    const savedProduct = result.generatedMaps[0] as Product;
+  const data:any = {
+    name: createProductDto.name,
+    description: createProductDto.description,
+    price: createProductDto.price,
+    stock: createProductDto.stock,
+    categoryId: createProductDto.categoryId === '' ? null : createProductDto.categoryId,
+  };
 
-    if (files && files.length > 0) {
-      for (const file of files) {
-        const key = this.minioService.buildKey('products', savedProduct.id, 'images', `${uuidv4()}-${file.originalname}`);
-        await this.minioService.uploadFile(key, file.buffer, file.mimetype);
-        
-        await this.imageRepo.createQueryBuilder()
-          .insert()
-          .into(ProductImage)
-          .values({
-            name: file.originalname,
-            url: key,
-            productId: savedProduct.id,
-          })
-          .execute();
-      }
+  const result = await this.productRepo.createQueryBuilder()
+    .insert()
+    .into(Product)
+    .values(data)
+    .returning('*')
+    .execute();
+  
+  const savedProduct = result.generatedMaps[0] as Product;
+
+  if (files && files.length > 0) {
+    for (const file of files) {
+      const key = this.minioService.buildKey('products', savedProduct.id, 'images', `${uuidv4()}-${file.originalname}`);
+      await this.minioService.uploadFile(key, file.buffer, file.mimetype);
+      
+      // دریافت URL کامل MinIO
+      const publicUrl = this.minioService.getPublicUrl(key);
+      console.log(publicUrl)
+      await this.imageRepo.createQueryBuilder()
+        .insert()
+        .into(ProductImage)
+        .values({
+          name: file.originalname,
+          url: publicUrl, // ذخیره URL کامل
+          productId: savedProduct.id,
+        })
+        .execute();
     }
-    
-    return this.findOne(savedProduct.id);
   }
+  
+  return this.findOne(savedProduct.id);
+}
 
   async findAll(query: any) {
     const { page = 1, limit = 10, search, categoryId, minPrice, maxPrice, sort } = query;

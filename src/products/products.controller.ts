@@ -20,6 +20,7 @@ export class ProductsController {
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FilesInterceptor('images'))
   create(@Body() createProductDto: CreateProductDto, @UploadedFiles() images: Express.Multer.File[]) {
+      
     return this.productsService.create(createProductDto, images);
   }
 
