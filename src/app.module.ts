@@ -15,8 +15,8 @@ import { CommentsModule } from './comments/comments.module';
 import { CartsModule } from './carts/carts.module';
 import { CacheModule } from '@nestjs/cache-manager';
 import KeyvRedis from '@keyv/redis';
-import { Keyv } from 'keyv';
 import { OrdersModule } from './orders/orders.module';
+import { ElasticsearchModule } from './elasticsearch/elasticsearch.module';
 
 @Module({
   imports: [
@@ -78,6 +78,7 @@ import { OrdersModule } from './orders/orders.module';
       },
     }),
 
+    ElasticsearchModule,
     UsersModule,
     AuthModule,
     CategoriesModule,

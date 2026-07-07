@@ -4,12 +4,16 @@ import { ProductsController } from './products.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Product } from './entities/product.entity';
 import { ProductImage } from './entities/product-image.entity';
-import { MinioService } from 'src/Bucket/minio.service'; // اضافه کردن مستقیم سرویس
+import { MinioService } from 'src/Bucket/minio.service';
+import { ElasticsearchModule } from 'src/elasticsearch/elasticsearch.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Product, ProductImage])],
+  imports: [
+    TypeOrmModule.forFeature([Product, ProductImage]),
+    ElasticsearchModule,
+  ],
   controllers: [ProductsController],
-  providers: [ProductsService, MinioService], // قرار دادن در providers
+  providers: [ProductsService, MinioService],
   exports: [ProductsService],
 })
 export class ProductsModule {}

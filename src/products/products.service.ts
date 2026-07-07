@@ -8,6 +8,7 @@ import { ProductImage } from './entities/product-image.entity';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { MinioService } from 'src/Bucket/minio.service';
+import { ProductsElasticService } from 'src/elasticsearch/products-elastic.service';
 import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
@@ -17,6 +18,7 @@ export class ProductsService {
     @InjectRepository(ProductImage) private imageRepo: Repository<ProductImage>,
     private minioService: MinioService,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
+    private productsElasticService: ProductsElasticService,
   ) {}
 
   async create(createProductDto: CreateProductDto, files?: Express.Multer.File[]) {
@@ -55,8 +57,12 @@ export class ProductsService {
       }
     }
 
+    // ایندکس در Elasticsearch
+    const fullProduct = await this.findOne(savedProduct.id);
+    await this.productsElasticService.indexProduct(fullProduct as Product);
+
     await this.invalidateProductsCache();
-    return this.findOne(savedProduct.id);
+    return fullProduct;
   }
 
   async findAll(query: any) {
@@ -69,7 +75,39 @@ export class ProductsService {
     }
     
     console.log(`[CACHE MISS] ${cacheKey}`);
+
+    // استفاده از Elasticsearch برای سرچ
+    const elasticResult = await this.productsElasticService.searchProducts(query);
     
+    if (elasticResult && elasticResult.data.length > 0) {
+      console.log(`[ELASTICSEARCH HIT] Found ${elasticResult.total} products`);
+      
+      // دریافت جزئیات کامل از دیتابیس
+      const productIds = elasticResult.data.map((p: any) => p.id);
+      const products = await this.productRepo.createQueryBuilder('product')
+        .leftJoinAndSelect('product.images', 'images')
+        .leftJoinAndSelect('product.category', 'category')
+        .where('product.id IN (:...ids)', { ids: productIds })
+        .getMany();
+
+      // مرتب‌سازی بر اساس ترتیب Elasticsearch
+      const sortedProducts = productIds.map((id: string) => 
+        products.find(p => p.id === id)
+      ).filter(Boolean);
+
+      const result = {
+        data: sortedProducts,
+        total: elasticResult.total,
+        page: elasticResult.page,
+        limit: elasticResult.limit,
+      };
+
+      await this.cacheManager.set(cacheKey, result, 60000);
+      return result;
+    }
+
+    // Fallback به PostgreSQL اگر Elasticsearch جواب نداد
+    console.log(`[POSTGRESQL FALLBACK]`);
     const { page = 1, limit = 10, search, categoryId, minPrice, maxPrice, sort } = query;
     
     const qb = this.productRepo.createQueryBuilder('product')
@@ -161,14 +199,22 @@ export class ProductsService {
       }
     }
 
+    // آپدیت در Elasticsearch
+    const updatedProduct = await this.findOne(id);
+    await this.productsElasticService.updateProduct(updatedProduct as Product);
+
     await this.invalidateProductsCache();
     await this.cacheManager.del(`product_${id}`);
     
-    return this.findOne(id);
+    return updatedProduct;
   }
 
   async remove(id: string) {
     await this.findOne(id);
+    
+    // حذف از Elasticsearch
+    await this.productsElasticService.deleteProduct(id);
+    
     await this.productRepo.createQueryBuilder()
       .delete()
       .from(Product)
@@ -199,6 +245,10 @@ export class ProductsService {
       })
       .where('id = :id', { id: productId })
       .execute();
+
+    // آپدیت در Elasticsearch
+    const updatedProduct = await this.findOne(productId);
+    await this.productsElasticService.updateProduct(updatedProduct as Product);
 
     await this.cacheManager.del(`product_${productId}`);
     await this.invalidateProductsCache();
