@@ -27,7 +27,7 @@ export class UsersController {
   @ApiResponse({ status: 201, description: "user created"})
   @ApiResponse({ status: 400, description: "invalid validation"})
   create(@Body() body: CreateUserDto){
-    console.log(body)
+ 
     return this.usersService.create(body)
   }
 
@@ -41,6 +41,15 @@ export class UsersController {
   @Roles(UserRole.ADMIN)
   findAll(@Query() query){
     return this.usersService.finAll()
+  }
+
+
+  @Get()
+  @ApiOperation({summary: " get all user  "})
+  @ApiResponse({ status: 201, description: "user created"})
+  @ApiResponse({ status: 400, description: "invalid validation"})
+  findBName(@Query() query){
+    return this.usersService.findByName(query.name)
   }
 
 

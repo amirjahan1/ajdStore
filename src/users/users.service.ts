@@ -100,6 +100,15 @@ export class UsersService {
     return {message: 'بروزرسانی موفق شد'}
   }
 
+  findByName(name:string){
+      return this.userRepository
+      .createQueryBuilder('user')  
+      .where('user.fname LIKE :name', { name: `%${name}%` })
+      .orWhere('user.lname LIKE :name', { name: `%${name}%` })
+      .getMany();
+
+  }
+
 
 
   async updateProfileImage(id: string, imagePath: string): Promise<void> {
